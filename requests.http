@@ -1,0 +1,156 @@
+### Variables
+@baseUrl = http://localhost:3000
+
+### 1. Registro exitoso
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Juan García",
+  "email": "juan@example.com",
+  "empresa": "Tech Company Inc",
+  "experiencia": "mid",
+  "interes": ["React", "Node.js", "DevOps"]
+}
+
+###
+
+### 2. Registro con experiencia junior
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "María López",
+  "email": "maria@example.com",
+  "empresa": "StartupXYZ",
+  "experiencia": "junior",
+  "interes": ["Python", "Data Science"]
+}
+
+###
+
+### 3. Registro con experiencia senior
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Carlos Pérez",
+  "email": "carlos@example.com",
+  "empresa": "Big Tech Corp",
+  "experiencia": "senior",
+  "interes": ["Kubernetes", "Go", "DevOps", "Cloud"]
+}
+
+###
+
+### 4. Registro sin empresa (campo opcional)
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Ana Rodríguez",
+  "email": "ana@example.com",
+  "experiencia": "mid",
+  "interes": ["Vue.js", "TypeScript"]
+}
+
+###
+
+### 5. Error - Email duplicado
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Pedro López",
+  "email": "juan@example.com",
+  "experiencia": "junior",
+  "interes": ["Python"]
+}
+
+###
+
+### 6. Error - Nombre requerido faltante
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "experiencia": "mid",
+  "interes": ["Testing"]
+}
+
+###
+
+### 7. Error - Email requerido faltante
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "David García",
+  "experiencia": "senior",
+  "interes": ["Architecture"]
+}
+
+###
+
+### 8. Error - Email inválido
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Laura Martínez",
+  "email": "email-invalido",
+  "experiencia": "mid",
+  "interes": ["Testing"]
+}
+
+###
+
+### 9. Error - Experiencia inválida
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Roberto López",
+  "email": "roberto@example.com",
+  "experiencia": "experto",
+  "interes": ["Architecture"]
+}
+
+###
+
+### 10. Error - Intereses vacío
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Sofia García",
+  "email": "sofia@example.com",
+  "experiencia": "mid",
+  "interes": []
+}
+
+###
+
+### 11. Error - Intereses no es array
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "nombre": "Felipe Sánchez",
+  "email": "felipe@example.com",
+  "experiencia": "junior",
+  "interes": "React"
+}
+
+###
+
+### Obtener todos los asistentes
+GET {{baseUrl}}/attendees
+
+###
+
+### Verificar estado del servidor
+GET {{baseUrl}}/health
+
+###
