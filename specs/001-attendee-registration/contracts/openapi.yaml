@@ -1,0 +1,524 @@
+openapi: 3.1.0
+info:
+  title: Attendee Registration API
+  version: 0.1.0
+  description: >
+    REST API for attendee registration at technology events. Covers organizer
+    auth, event & ticket-type configuration, attendee registration with QR
+    issuance, QR check-in, waitlist, attendee-list management, and data
+    protection. Maps to FR-001..FR-027 in spec.md.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Auth
+  - name: Events
+  - name: TicketTypes
+  - name: Registrations
+  - name: CheckIn
+  - name: Waitlist
+  - name: AttendeesAdmin
+  - name: DataProtection
+  - name: Health
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness/readiness probe (DB)
+      security: []
+      responses:
+        '200': { description: Service healthy }
+        '503': { description: Service unhealthy }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Organizer login (FR-005)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: JWT issued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /events:
+    get:
+      tags: [Events]
+      summary: List events owned by the organizer
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Event' }
+    post:
+      tags: [Events]
+      summary: Create an event (FR-001, FR-002, FR-003)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/eventId'
+    get:
+      tags: [Events]
+      summary: Get event (public details for registration form)
+      security: []
+      responses:
+        '200':
+          description: Event
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Events]
+      summary: Edit event / capacity / status (FR-001, FR-004)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventUpdate' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /events/{eventId}/ticket-types:
+    parameters:
+      - $ref: '#/components/parameters/eventId'
+    get:
+      tags: [TicketTypes]
+      summary: List ticket types with availability
+      security: []
+      responses:
+        '200':
+          description: Ticket types
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TicketType' }
+    post:
+      tags: [TicketTypes]
+      summary: Configure a ticket type & quota (FR-003, FR-004)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TicketTypeCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TicketType' }
+        '400':
+          description: Quota exceeds remaining capacity (FR-004)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /events/{eventId}/registrations:
+    parameters:
+      - $ref: '#/components/parameters/eventId'
+    post:
+      tags: [Registrations]
+      summary: Register an attendee (FR-006..FR-014, FR-021)
+      description: >
+        Public. Validates required fields and explicit consent. If the ticket
+        type has availability the registration is CONFIRMED and a QR is issued;
+        if full, the attendee is WAITLISTED; STUDENT tickets enter
+        PENDING_VALIDATION.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegistrationCreate' }
+      responses:
+        '201':
+          description: Registration result (confirmed, waitlisted, or pending)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationResult' }
+        '400':
+          description: Validation failure incl. missing consent (FR-008, FR-012)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Duplicate email for this event (FR-011)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    get:
+      tags: [AttendeesAdmin]
+      summary: List/filter attendees (FR-018)
+      parameters:
+        - { in: query, name: ticketType, schema: { type: string } }
+        - { in: query, name: company, schema: { type: string } }
+        - { in: query, name: level, schema: { type: string, enum: [JUNIOR, MID, SENIOR] } }
+        - { in: query, name: attendance, schema: { type: string, enum: [CHECKED_IN, NOT_CHECKED_IN] } }
+      responses:
+        '200':
+          description: Filtered attendees
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AttendeeSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /events/{eventId}/registrations/export:
+    parameters:
+      - $ref: '#/components/parameters/eventId'
+    get:
+      tags: [AttendeesAdmin]
+      summary: Export filtered attendees to CSV (FR-019)
+      parameters:
+        - { in: query, name: ticketType, schema: { type: string } }
+        - { in: query, name: company, schema: { type: string } }
+        - { in: query, name: level, schema: { type: string } }
+        - { in: query, name: attendance, schema: { type: string } }
+      responses:
+        '200':
+          description: CSV file matching the filtered set
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /events/{eventId}/communications:
+    parameters:
+      - $ref: '#/components/parameters/eventId'
+    post:
+      tags: [AttendeesAdmin]
+      summary: Send bulk email to the filtered attendee set (FR-020)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BulkEmailRequest' }
+      responses:
+        '202': { description: Accepted for delivery }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /registrations/{registrationId}/student-validation:
+    parameters:
+      - { in: path, name: registrationId, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Registrations]
+      summary: Approve/reject a student-ticket registration (FR-010, D8)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+      responses:
+        '200':
+          description: Updated registration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /registrations/{registrationId}/cancel:
+    parameters:
+      - { in: path, name: registrationId, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Registrations]
+      summary: Cancel a registration; frees a spot and triggers waitlist offer (FR-022)
+      responses:
+        '200': { description: Cancelled }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /waitlist/offers/{offerId}/confirm:
+    parameters:
+      - { in: path, name: offerId, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [Waitlist]
+      summary: Waitlisted attendee confirms within the 24h window (FR-023)
+      security: []
+      responses:
+        '200':
+          description: Confirmed; QR issued and confirmation email sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationResult' }
+        '410':
+          description: Offer window expired (FR-023)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /check-in/scan:
+    post:
+      tags: [CheckIn]
+      summary: Scan a QR token to record attendance (FR-015, FR-016, FR-017)
+      description: >
+        First valid scan marks CHECKED_IN with timestamp. Repeated scans return
+        already-checked-in. Invalid/unknown/cancelled/cross-event tokens rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId, ticketToken]
+              properties:
+                eventId: { type: string, format: uuid }
+                ticketToken: { type: string }
+      responses:
+        '200':
+          description: Check-in result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInResult' }
+        '409':
+          description: Already checked in (FR-016)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CheckInResult' }
+        '422':
+          description: Invalid/unknown/cancelled/cross-event token (FR-017)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /registrations/{registrationId}/data:
+    parameters:
+      - { in: path, name: registrationId, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [DataProtection]
+      summary: Attendee requests deletion of personal data (FR-025, FR-027)
+      description: >
+        Removes personally identifying information, invalidates the QR token,
+        and releases any waitlist position, while preserving anonymized aggregates.
+      security: []
+      responses:
+        '204': { description: Personal data deleted; aggregates retained }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    eventId:
+      in: path
+      name: eventId
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Unauthorized:
+      description: Missing/invalid credentials
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: Authenticated but not the owner of the resource
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Resource not found
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    ValidationError:
+      description: Field-level validation failure (FR-012)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      description: Consistent error contract from the global exception filter (Principle V)
+      required: [statusCode, message]
+      properties:
+        statusCode: { type: integer }
+        message: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+
+    AuthToken:
+      type: object
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer }
+
+    EventType: { type: string, enum: [CONFERENCE, MEETUP, WORKSHOP] }
+    EventStatus: { type: string, enum: [DRAFT, OPEN, CLOSED, CONCLUDED] }
+    ExperienceLevel: { type: string, enum: [JUNIOR, MID, SENIOR] }
+    TicketCategory: { type: string, enum: [GENERAL, STUDENT, SPEAKER, SPONSOR] }
+    TshirtSize: { type: string, enum: [XS, S, M, L, XL, XXL] }
+    RegistrationStatus:
+      type: string
+      enum: [PENDING_VALIDATION, CONFIRMED, WAITLISTED, OFFER_PENDING, CANCELLED, CHECKED_IN]
+
+    EventCreate:
+      type: object
+      required: [name, type, startsAt, endsAt, timeZone, location, totalCapacity]
+      properties:
+        name: { type: string }
+        type: { $ref: '#/components/schemas/EventType' }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        timeZone: { type: string, description: IANA tz, e.g. America/Lima }
+        location: { type: string }
+        agenda: { type: string }
+        totalCapacity: { type: integer, minimum: 1 }
+
+    EventUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        location: { type: string }
+        agenda: { type: string }
+        totalCapacity: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/EventStatus' }
+
+    Event:
+      allOf:
+        - $ref: '#/components/schemas/EventCreate'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            status: { $ref: '#/components/schemas/EventStatus' }
+            confirmedCount: { type: integer }
+            remainingCapacity: { type: integer }
+
+    TicketTypeCreate:
+      type: object
+      required: [category, name, quota]
+      properties:
+        category: { $ref: '#/components/schemas/TicketCategory' }
+        name: { type: string }
+        quota: { type: integer, minimum: 0 }
+
+    TicketType:
+      allOf:
+        - $ref: '#/components/schemas/TicketTypeCreate'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            eventId: { type: string, format: uuid }
+            requiresStudentId: { type: boolean }
+            availableSlots: { type: integer }
+
+    RegistrationCreate:
+      type: object
+      required: [ticketTypeId, fullName, email, company, jobTitle, city, experienceLevel, consentAccepted]
+      properties:
+        ticketTypeId: { type: string, format: uuid }
+        fullName: { type: string }
+        email: { type: string, format: email }
+        company: { type: string }
+        jobTitle: { type: string }
+        city: { type: string }
+        experienceLevel: { $ref: '#/components/schemas/ExperienceLevel' }
+        dietaryRestrictions: { type: string }
+        tshirtSize: { $ref: '#/components/schemas/TshirtSize' }
+        accessibilityNeeds: { type: string }
+        universityIdRef:
+          type: string
+          description: Required when the selected ticket type requires a student ID (FR-010)
+        consentAccepted:
+          type: boolean
+          description: MUST be true; explicit data-processing consent (FR-008)
+
+    RegistrationResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/RegistrationStatus' }
+        waitlistPosition:
+          type: integer
+          nullable: true
+          description: Present when status = WAITLISTED (FR-021)
+        qrIssued:
+          type: boolean
+          description: true when a QR/confirmation email was generated (FR-013/014)
+
+    AttendeeSummary:
+      type: object
+      description: Organizer-facing row; excludes secrets like ticketToken
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        email: { type: string }
+        company: { type: string }
+        experienceLevel: { $ref: '#/components/schemas/ExperienceLevel' }
+        ticketCategory: { $ref: '#/components/schemas/TicketCategory' }
+        status: { $ref: '#/components/schemas/RegistrationStatus' }
+        checkedInAt: { type: string, format: date-time, nullable: true }
+
+    BulkEmailRequest:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string }
+        filter:
+          type: object
+          description: Same filter params as the attendee list; defines recipients (FR-020)
+          properties:
+            ticketType: { type: string }
+            company: { type: string }
+            level: { type: string }
+            attendance: { type: string }
+
+    CheckInResult:
+      type: object
+      properties:
+        status: { type: string, enum: [CHECKED_IN, ALREADY_CHECKED_IN] }
+        attendeeName: { type: string }
+        checkedInAt: { type: string, format: date-time }
+
+security:
+  - bearerAuth: []
