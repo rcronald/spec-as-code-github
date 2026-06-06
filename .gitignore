@@ -1,1 +1,22 @@
 .venv
+
+# Node.js / TypeScript
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Prisma
+backend/prisma/*.db
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+.idea/

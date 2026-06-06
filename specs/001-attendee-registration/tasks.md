@@ -28,7 +28,7 @@ Backend feature modules live under `backend/src/modules/<domain>/`; e2e tests un
 
 **Purpose**: Project initialization and tooling per the constitution's Technology Constraints.
 
-- [ ] T001 Create the web-app structure from plan.md: `backend/` and `frontend/` directories with `backend/src/modules/`, `backend/src/common/`, `backend/src/config/`, `backend/src/prisma/`, and `frontend/src/{components,pages,services,lib}/`
+- [X] T001 Create the web-app structure from plan.md: `backend/` and `frontend/` directories with `backend/src/modules/`, `backend/src/common/`, `backend/src/config/`, `backend/src/prisma/`, and `frontend/src/{components,pages,services,lib}/`
 - [ ] T002 Pin Node.js 22 LTS in `.nvmrc` and `backend/package.json` `engines`; choose a single package manager and commit its lockfile
 - [ ] T003 Initialize the NestJS 11 + TypeScript project in `backend/` with `tsconfig.json` set to `strict: true` (no implicit `any`)
 - [ ] T004 [P] Add and configure ESLint + Prettier in `backend/` (`.eslintrc`, `.prettierrc`) as enforced lint/format
